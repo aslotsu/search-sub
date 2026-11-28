@@ -34,7 +34,6 @@ type User struct {
 	Id          string    `json:"id"`
 	Username    string    `json:"username"`
 	Name        string    `json:"name"`
-	Email       string    `json:"email"`
 	Bio         string    `json:"bio"`
 	Picture     string    `json:"picture"`
 	School      string    `json:"school"`
@@ -285,13 +284,17 @@ func (s *SubscriberService) subscribeToPostDeleted() {
 	}
 }
 
-// Helper functions to convert structs to Typesense documents
+// Helper functions to convert structs to Typesense documents.
+//
+// A user document never includes the email address: the search index is
+// readable through the search API, so an email there is an email exposed to
+// other users. The User struct has no Email field, so one is not even decoded
+// from the event.
 func (s *SubscriberService) userToDocument(user User) map[string]interface{} {
 	return map[string]interface{}{
 		"id":           user.Id,
 		"username":     user.Username,
 		"name":         user.Name,
-		"email":        user.Email,
 		"bio":          user.Bio,
 		"picture":      user.Picture,
 		"school":       user.School,

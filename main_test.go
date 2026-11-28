@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,5 +49,27 @@ func TestRetryDelayCapsAtMax(t *testing.T) {
 		if got != tt.want {
 			t.Fatalf("retryDelay(%d) = %s, want %s", tt.attempt, got, tt.want)
 		}
+	}
+}
+
+// The search index must never hold an email address, even when the incoming
+// user event still carries one.
+func TestUserDocumentHasNoEmail(t *testing.T) {
+	var user User
+	event := []byte(`{"id":"u1","username":"alice","name":"Alice","email":"alice@example.edu","bio":"hi","campus":"Main"}`)
+	if err := json.Unmarshal(event, &user); err != nil {
+		t.Fatal(err)
+	}
+	doc := (&SubscriberService{}).userToDocument(user)
+	if _, ok := doc["email"]; ok {
+		t.Fatal("user document must not contain an email field")
+	}
+	for k, v := range doc {
+		if s, ok := v.(string); ok && strings.Contains(s, "@") {
+			t.Fatalf("field %q carries an address-like value %q", k, s)
+		}
+	}
+	if doc["id"] != "u1" || doc["username"] != "alice" || doc["campus"] != "Main" {
+		t.Fatalf("other fields must still be indexed: %v", doc)
 	}
 }
