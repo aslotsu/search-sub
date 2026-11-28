@@ -83,7 +83,25 @@ func main() {
 
 	// Connect to NATS
 	credsPath := writeCredsFileFromEnv()
-	nc, err := nats.Connect(`connect.ngs.global`, nats.UserCredentials(credsPath))
+	// Reconnect forever. The defaults give up after 60 attempts (about two
+	// minutes) and close the connection for good; a deploy elsewhere that
+	// pushes the NATS account over its connection limit would then leave this
+	// process running but no longer indexing anything.
+	nc, err := nats.Connect(`connect.ngs.global`,
+		nats.UserCredentials(credsPath),
+		nats.Name("search-sub"),
+		nats.MaxReconnects(-1),
+		nats.ReconnectWait(2*time.Second),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			slog.Warn("NATS disconnected", "error", err)
+		}),
+		nats.ReconnectHandler(func(_ *nats.Conn) {
+			slog.Info("NATS reconnected")
+		}),
+		nats.ClosedHandler(func(nc *nats.Conn) {
+			slog.Error("NATS connection closed for good", "error", nc.LastError())
+		}),
+	)
 	if err != nil {
 		slog.Error("failed to connect to NATS", "error", err)
 		os.Exit(1)
